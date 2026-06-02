@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SSP & AMC Contract Tracker</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&display=swap');
+    :root{--bg:#f0f4f8;--surface:#fff;--surface-2:#f7f9fc;--surface-3:#eef2f8;--border:rgba(0,0,0,.08);--border-hover:rgba(0,0,0,.15);--text:#0f1d2e;--text-2:#4a5f78;--text-3:#8fa0b8;--accent:#2563eb;--accent-2:#4f46e5;--accent-glow:rgba(37,99,235,.12);--green:#10b981;--amber:#f59e0b;--red:#ef4444;--purple:#8b5cf6;--cyan:#06b6d4;--shadow:0 2px 12px rgba(0,0,0,.08);--shadow-lg:0 8px 32px rgba(0,0,0,.12);--radius:16px;--radius-sm:10px;--font:'DM Sans',sans-serif;--mono:'DM Mono',monospace}
+    body.dark-mode{--bg:#0b0f1a;--surface:#111827;--surface-2:#1a2236;--surface-3:#1f2d42;--border:rgba(255,255,255,.07);--border-hover:rgba(255,255,255,.14);--text:#e8edf5;--text-2:#8fa0b8;--text-3:#5a6e88;--accent:#3b82f6;--accent-2:#6366f1;--accent-glow:rgba(59,130,246,.18);--shadow:0 4px 24px rgba(0,0,0,.4);--shadow-lg:0 12px 48px rgba(0,0,0,.5)}
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;font-size:14px;line-height:1.6;transition:background .2s,color .2s}.hidden{display:none!important}
+    .app{display:grid;grid-template-columns:260px 1fr;min-height:100vh}@media(max-width:900px){.app{grid-template-columns:1fr}}
+    .sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:24px 16px;gap:8px}@media(max-width:900px){.sidebar{position:relative;height:auto;border-right:none;border-bottom:1px solid var(--border);padding:16px}}
+    .brand{display:flex;align-items:center;gap:12px;padding:8px 12px 24px;border-bottom:1px solid var(--border);margin-bottom:8px}.brand-icon{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,var(--accent),var(--accent-2));box-shadow:0 6px 20px var(--accent-glow);font-size:18px}.brand-text h1{font-size:16px;font-weight:700}.brand-text p{font-size:11px;color:var(--text-3);font-weight:500;margin-top:1px}
+    .nav-label{font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--text-3);padding:4px 14px 6px;margin-top:8px}.nav-btn{display:flex;align-items:center;gap:10px;width:100%;padding:11px 14px;border-radius:var(--radius-sm);background:none;border:none;color:var(--text-2);font:inherit;font-weight:500;font-size:13.5px;cursor:pointer;text-align:left;transition:.15s}.nav-btn:hover{background:var(--surface-2);color:var(--text)}.nav-btn.active{background:var(--accent-glow);color:var(--accent);font-weight:700}.nav-spacer{flex:1}.sidebar-footer{padding:16px 12px 0;border-top:1px solid var(--border)}.sync-status{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-3)}.sync-dot{width:7px;height:7px;border-radius:50%;background:var(--text-3)}.sync-dot.connected{background:var(--green);box-shadow:0 0 6px var(--green)}
+    .main{overflow:hidden}.topbar{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);border-bottom:1px solid var(--border);padding:16px 28px;display:flex;align-items:center;justify-content:space-between;gap:12px;backdrop-filter:blur(12px)}.page-title{font-size:22px;font-weight:800;letter-spacing:-.03em}.page-subtitle{font-size:12.5px;color:var(--text-3)}.topbar-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.content{padding:24px 28px}@media(max-width:600px){.topbar{padding:12px 16px}.content{padding:16px}}
+    .btn,.icon-btn{border:1px solid var(--border);background:var(--surface);color:var(--text);font:inherit;font-weight:700;cursor:pointer;transition:.15s}.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:9px 16px;border-radius:var(--radius-sm);font-size:13px;white-space:nowrap}.btn:hover,.icon-btn:hover{background:var(--surface-2);border-color:var(--border-hover)}.btn.primary{background:var(--accent);border-color:transparent;color:#fff;box-shadow:0 4px 16px var(--accent-glow)}.btn.sm{padding:6px 12px;font-size:12px;border-radius:8px}.btn.danger{background:rgba(239,68,68,.1);border-color:rgba(239,68,68,.25);color:var(--red)}.btn.success-btn{background:rgba(16,185,129,.1);border-color:rgba(16,185,129,.25);color:var(--green)}.icon-btn{width:36px;height:36px;border-radius:var(--radius-sm);display:grid;place-items:center;font-size:15px}
+    .card,.stat-card,.record-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow)}.card{padding:20px}.card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;gap:12px}.card-title{font-size:14px;font-weight:800}.card-subtitle{font-size:12px;color:var(--text-3);margin-top:2px}.stats-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:16px;margin-bottom:20px}@media(max-width:1200px){.stats-grid{grid-template-columns:repeat(3,1fr)}}@media(max-width:700px){.stats-grid{grid-template-columns:repeat(2,1fr)}}.stat-card{padding:18px 20px;position:relative;overflow:hidden}.stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--accent-color,var(--accent))}.stat-card:hover,.record-card:hover{border-color:var(--border-hover);transform:translateY(-1px);box-shadow:var(--shadow-lg)}.stat-label{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--text-3);margin-bottom:10px}.stat-value{font-size:28px;font-weight:900;letter-spacing:-.04em;line-height:1;color:var(--stat-color,var(--text))}.stat-sub{font-size:11.5px;color:var(--text-3);margin-top:6px}.stat-blue{--accent-color:var(--accent);--stat-color:var(--accent)}.stat-green{--accent-color:var(--green);--stat-color:var(--green)}.stat-amber{--accent-color:var(--amber);--stat-color:var(--amber)}.stat-red{--accent-color:var(--red);--stat-color:var(--red)}.stat-cyan{--accent-color:var(--cyan);--stat-color:var(--cyan)}
+    .dash-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:16px;margin-top:20px}@media(max-width:1000px){.dash-grid{grid-template-columns:1fr}}.mini-cards{display:grid;grid-template-columns:1fr 1fr;gap:12px}.mini-card{background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px 16px}.mini-card-label{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--text-3);margin-bottom:6px}.mini-card-value{font-size:22px;font-weight:900;letter-spacing:-.03em}.records-card-grid{display:grid;gap:14px}.record-card{padding:18px;transition:.18s}.record-card-header{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding-bottom:14px;border-bottom:1px solid var(--border)}.record-card-title{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.record-mr{font-family:var(--mono);font-size:15px;font-weight:900}.record-card-sub{color:var(--text-3);font-size:12.5px;margin-top:5px}.record-card-actions{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}.record-details-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:14px}@media(max-width:1150px){.record-details-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:780px){.record-card-header{flex-direction:column}.record-card-actions{justify-content:flex-start}.record-details-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.record-details-grid{grid-template-columns:1fr}}.record-field{background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px;min-height:62px}.record-label{font-size:10px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--text-3);margin-bottom:5px}.record-value{font-size:13.5px;color:var(--text);font-weight:700;word-break:break-word}.record-value.muted{color:var(--text-3);font-weight:500}.record-material{margin-top:14px;background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px 14px}.record-material .record-value{font-weight:500;white-space:pre-wrap}
+    .badge{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.04em;white-space:nowrap;border:1px solid transparent}.badge-blue{background:rgba(59,130,246,.12);color:#60a5fa;border-color:rgba(59,130,246,.2)}.badge-green{background:rgba(16,185,129,.12);color:#34d399;border-color:rgba(16,185,129,.2)}.badge-amber{background:rgba(245,158,11,.12);color:#fbbf24;border-color:rgba(245,158,11,.2)}.badge-red{background:rgba(239,68,68,.12);color:#f87171;border-color:rgba(239,68,68,.2)}.badge-purple{background:rgba(139,92,246,.12);color:#a78bfa;border-color:rgba(139,92,246,.2)}.badge-gray{background:rgba(148,163,184,.1);color:var(--text-2);border-color:rgba(148,163,184,.15)}body:not(.dark-mode) .badge-blue{color:#1d4ed8}body:not(.dark-mode) .badge-green{color:#059669}body:not(.dark-mode) .badge-amber{color:#d97706}body:not(.dark-mode) .badge-red{color:#dc2626}body:not(.dark-mode) .badge-purple{color:#6d28d9}
+    .filters-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}.field{border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:var(--radius-sm);padding:9px 13px;font:inherit;font-size:13px;outline:none;transition:.15s}.field:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-glow)}.field::placeholder{color:var(--text-3)}input.field{min-width:220px}select.field{cursor:pointer}.chip-row{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}.chip{padding:6px 13px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid var(--border);background:var(--surface);color:var(--text-2);cursor:pointer;transition:.15s}.chip:hover{background:var(--surface-2);color:var(--text)}.chip.active{background:var(--accent-glow);color:var(--accent);border-color:rgba(59,130,246,.3)}.recent-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)}.recent-item:last-child{border-bottom:none}.recent-main{flex:1;min-width:0}.recent-title{font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.recent-sub{font-size:12px;color:var(--text-3);margin-top:2px}
+    .modal-backdrop{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.65);backdrop-filter:blur(4px);display:none;align-items:flex-end;justify-content:center;padding:0}.modal-backdrop.open{display:flex}@media(min-width:700px){.modal-backdrop{align-items:center;padding:24px}}.modal-box{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius) var(--radius) 0 0;width:100%;max-width:1100px;max-height:95vh;overflow-y:auto;box-shadow:var(--shadow-lg);animation:slideUp .2s ease}@media(min-width:700px){.modal-box{border-radius:var(--radius);max-height:92vh}}@keyframes slideUp{from{transform:translateY(20px);opacity:0}to{transform:translateY(0);opacity:1}}.modal-header{position:sticky;top:0;background:var(--surface);z-index:5;padding:20px 24px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}.modal-title{font-size:18px;font-weight:800}.modal-body{padding:20px 24px}.modal-footer{position:sticky;bottom:0;background:var(--surface);border-top:1px solid var(--border);padding:16px 24px;display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}.form-grid{display:grid;gap:16px}.form-grid.cols-2{grid-template-columns:1fr 1fr}.form-grid.cols-4{grid-template-columns:repeat(4,1fr)}@media(max-width:900px){.form-grid.cols-4{grid-template-columns:repeat(2,1fr)}}@media(max-width:640px){.form-grid.cols-2,.form-grid.cols-4{grid-template-columns:1fr}}.form-group{display:flex;flex-direction:column;gap:6px}.form-label{font-size:12px;font-weight:800;letter-spacing:.04em;color:var(--text-2);text-transform:uppercase}.form-group .field,textarea.field{width:100%}textarea.field{min-height:88px;resize:vertical}.form-separator{grid-column:1/-1;border-top:1px solid var(--border);margin:4px 0}.toast{position:fixed;top:20px;left:50%;transform:translateX(-50%) translateY(-80px);z-index:999;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:11px 18px;font-size:13.5px;font-weight:700;box-shadow:var(--shadow-lg);transition:.25s;white-space:nowrap}.toast.show{transform:translateX(-50%) translateY(0)}.settings-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:16px}@media(max-width:800px){.settings-grid{grid-template-columns:1fr}}.conn-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:800;background:rgba(148,163,184,.08);border:1px solid var(--border);color:var(--text-3)}.conn-badge.live{background:rgba(16,185,129,.1);border-color:rgba(16,185,129,.25);color:var(--green)}.conn-badge .dot{width:6px;height:6px;border-radius:50%;background:currentColor}.empty-state{text-align:center;padding:56px 20px;color:var(--text-3)}.empty-state .icon{font-size:42px;margin-bottom:14px;opacity:.6}.fab{position:fixed;bottom:28px;right:28px;z-index:50;width:52px;height:52px;border-radius:16px;background:linear-gradient(135deg,var(--accent),var(--accent-2));border:none;color:white;font-size:24px;cursor:pointer;box-shadow:0 8px 24px var(--accent-glow);display:none;align-items:center;justify-content:center}@media(max-width:900px){.fab{display:flex}.sidebar .nav-label{display:none}.nav-spacer{display:none}.brand-text p{display:none}}.auth-screen{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(circle at 15% 10%,var(--accent-glow),transparent 28%),radial-gradient(circle at 85% 80%,rgba(99,102,241,.16),transparent 30%),var(--bg)}.auth-card{width:100%;max-width:460px;background:var(--surface);border:1px solid var(--border);border-radius:28px;padding:28px;box-shadow:var(--shadow-lg)}.auth-mark{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff;font-size:22px;box-shadow:0 8px 28px var(--accent-glow);margin-bottom:18px}.auth-title{font-size:28px;font-weight:900;letter-spacing:-.04em;line-height:1.1}.auth-subtitle{color:var(--text-3);font-size:13.5px;margin-top:10px}.auth-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}.auth-note{margin-top:14px;padding:12px 14px;border-radius:var(--radius-sm);background:var(--surface-2);border:1px solid var(--border);color:var(--text-3);font-size:12.5px}@media(max-width:520px){.auth-card{padding:22px;border-radius:22px}.auth-actions{grid-template-columns:1fr}}::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-thumb{background:var(--surface-3);border-radius:999px}::-webkit-scrollbar-track{background:transparent}
+  </style>
+</head>
+<body>
+<section class="auth-screen" id="authScreen">
+  <div class="auth-card">
+    <div class="auth-mark">🛡️</div>
+    <div class="auth-title">SSP & AMC Tracker Login</div>
+    <div class="auth-subtitle">Sign in with an approved account to view and manage contracts.</div>
+    <form id="loginForm" style="margin-top:22px;display:grid;gap:12px;">
+      <div class="form-group"><label class="form-label">Email</label><input class="field" id="loginEmail" type="email" placeholder="you@example.com" required></div>
+      <div class="form-group"><label class="form-label">Password</label><input class="field" id="loginPassword" type="password" placeholder="Password" required></div>
+      <div class="auth-actions"><button class="btn primary" id="loginButton" type="submit">Sign In</button><button class="btn" type="button" id="createAccountButton">Create Account</button></div>
+    </form>
+    <div class="auth-note" id="authStatusMsg">Enter your email and password to continue.</div>
+    <div style="display:flex;justify-content:center;margin-top:14px;"><button class="btn sm" type="button" id="authThemeToggle">Toggle Theme</button></div>
+  </div>
+</section>
+
+<div class="app hidden" id="appShell" data-theme="dark">
+  <aside class="sidebar">
+    <div class="brand"><div class="brand-icon">🛡️</div><div class="brand-text"><h1>SSP & AMC</h1><p>Contract Tracker</p></div></div>
+    <span class="nav-label">Workspace</span>
+    <button class="nav-btn active" data-view="dashboard"><span class="icon">▦</span> Dashboard</button>
+    <button class="nav-btn" data-view="list"><span class="icon">☰</span> Contract List</button>
+    <span class="nav-label">Manage</span>
+    <button class="nav-btn" data-view="settings"><span class="icon">⚙</span> Settings & Sync</button>
+    <div class="nav-spacer"></div>
+    <div class="sidebar-footer"><div class="sync-status"><div class="sync-dot" id="syncDot"></div><span id="syncLabel">Not connected</span></div><div style="margin-top:10px;font-size:11.5px;color:var(--text-3);word-break:break-word" id="userEmailSidebar"></div></div>
+  </aside>
+  <div class="main">
+    <div class="topbar">
+      <div><div class="page-title" id="topbarTitle">Dashboard</div><div class="page-subtitle" id="topbarSub">Contract overview, renewal watch, and tracker health</div></div>
+      <div class="topbar-actions"><button class="icon-btn" id="themeToggle" title="Toggle theme">🌙</button><button class="btn sm" onclick="exportExcel()">↓ Excel</button><button class="btn sm" onclick="exportData()">↓ JSON</button><label class="btn sm" style="cursor:pointer;">↑ Import <input type="file" id="importFile" accept=".json" hidden onchange="handleImport(event)"></label><button class="btn primary" onclick="openModal()">+ Add Contract</button></div>
+    </div>
+    <div class="content">
+      <section id="dashboardPage">
+        <div class="stats-grid" id="statsGrid"></div>
+        <div class="dash-grid">
+          <div class="card"><div class="card-header"><div><div class="card-title">Tracker Health</div><div class="card-subtitle">Overview of SSP & AMC contract activity</div></div></div><div class="mini-cards" id="overviewCards"></div></div>
+          <div class="card"><div class="card-header"><div><div class="card-title">Renewal Watch</div><div class="card-subtitle">Closest reminder and end dates</div></div></div><div id="renewalList"></div></div>
+        </div>
+      </section>
+      <section id="listPage" class="hidden">
+        <div class="card" style="margin-bottom:16px;"><div class="card-header"><div><div class="card-title">Filters</div><div class="card-subtitle">Search by project, service, contractor, PO, email, or invoice status</div></div><button class="btn sm" onclick="resetFilters()">Reset</button></div>
+          <div class="filters-row"><input class="field" id="searchInput" type="text" placeholder="Search project, service, contractor, PO, email..." oninput="renderApp()"><select class="field" id="statusFilter" onchange="renderApp()"><option value="All">All Contract Status</option><option value="Valid">Valid</option><option value="In Progress">In Progress</option><option value="Not Valid">Not Valid</option><option value="Expired">Expired</option></select><select class="field" id="riskFilter" onchange="renderApp()"><option value="All">All Risk Levels</option><option value="High">High</option><option value="Medium">Medium</option><option value="Low">Low</option></select><select class="field" id="typeFilter" onchange="renderApp()"><option value="All">All Contractor Types</option><option value="External">External</option><option value="Internal">Internal</option><option value="In-House">In-House</option></select><select class="field" id="sortSelect" onchange="renderApp()"><option value="recent">Recent first</option><option value="renewal">Renewal date</option><option value="valueHigh">Value High-Low</option><option value="valueLow">Value Low-High</option><option value="service">Service A-Z</option></select></div>
+          <div class="chip-row"><button id="quickAll" onclick="quickStatus('All')" class="chip active">All Records</button><button id="quickValid" onclick="quickStatus('Valid')" class="chip">Valid</button><button id="quickProgress" onclick="quickStatus('In Progress')" class="chip">In Progress</button></div>
+        </div>
+        <div class="records-card-grid" id="itemsGrid"></div>
+      </section>
+      <section id="settingsPage" class="hidden">
+        <div class="settings-grid"><div class="card"><div class="card-header"><div><div class="card-title">Cloud Sync Status</div><div class="card-subtitle">Supabase is built into this file. No project URL or key is required here.</div></div><div class="conn-badge" id="connBadge"><span class="dot"></span><span id="connBadgeText">Offline</span></div></div><div style="display:grid;gap:12px;"><div class="mini-card"><div class="mini-card-label">Signed-in account</div><div class="mini-card-value" id="settingsSignedInEmail" style="font-size:16px;word-break:break-word;">—</div></div><div class="mini-card"><div class="mini-card-label">Database table</div><div class="mini-card-value" style="font-size:16px;font-family:var(--mono);">ssp_amc_contracts</div></div></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;"><button class="btn danger" id="logoutButton">Sign Out</button></div></div><div class="card"><div class="card-title" style="margin-bottom:10px;">Backup</div><div class="card-subtitle" style="margin-bottom:14px;">Export or import contract records. Import will replace online records.</div><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn success-btn" onclick="exportData()">↓ Export JSON Backup</button><label class="btn" style="cursor:pointer;">↑ Import JSON <input type="file" accept=".json" hidden onchange="handleImport(event)"></label><button class="btn" onclick="exportExcel()">↓ Excel</button></div><div class="card-title" style="margin:20px 0 10px;">Theme</div><div style="display:flex;gap:8px;"><button class="btn" id="themeLight" onclick="setTheme('light')">☀️ Light</button><button class="btn" id="themeDark" onclick="setTheme('dark')">🌙 Dark</button></div></div></div>
+      </section>
+    </div>
+  </div>
+</div>
+<button class="fab" onclick="openModal()">+</button>
+<div class="modal-backdrop hidden" id="modal"><div class="modal-box"><div class="modal-header"><div><div id="modalLabel" style="font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);margin-bottom:4px;">New Entry</div><div class="modal-title" id="modalTitle">Create contract record</div></div><button class="icon-btn" onclick="closeModal()">✕</button></div><div class="modal-body"><form id="trackerForm"><input type="hidden" id="editId">
+  <div class="form-grid cols-4" style="margin-bottom:16px;"><div class="form-group"><label class="form-label">Serial No.</label><input type="number" id="serialNo" class="field" placeholder="Auto generated" readonly></div><div class="form-group"><label class="form-label">Project Code</label><input id="projectCode" class="field"></div><div class="form-group"><label class="form-label">Project Site</label><input id="projectSite" class="field"></div><div class="form-group"><label class="form-label">Services</label><input required id="services" class="field"></div></div>
+  <div class="form-grid cols-4" style="margin-bottom:16px;"><div class="form-group"><label class="form-label">Frequency</label><select id="frequency" onchange="updateNextServiceDueDate()" class="field"><option value="">Select</option><option value="Weekly">Weekly</option><option value="Monthly">Monthly</option><option value="Quarterly">Quarterly</option><option value="Semi Annual">Semi Annual</option><option value="Annual">Annual</option><option value="Bi Annual">Bi Annual</option><option value="2 Years">2 Years</option><option value="3 Years">3 Years</option></select></div><div class="form-group"><label class="form-label">Contractor Type</label><select id="contractorType" class="field"><option value="">Select</option><option value="External">External</option><option value="Internal">Internal</option><option value="In-House">In-House</option></select></div><div class="form-group"><label class="form-label">Contractors</label><input id="contractors" class="field"></div><div class="form-group"><label class="form-label">Contract Status</label><select id="contractStatus" class="field"><option value="">Select</option><option value="Valid">Valid</option><option value="In Progress">In Progress</option><option value="Not Valid">Not Valid</option><option value="Expired">Expired</option></select></div></div>
+  <div class="form-group" style="margin-bottom:16px;"><label class="form-label">Comment</label><input id="comment" class="field"></div>
+  <div class="form-grid cols-4" style="margin-bottom:16px;"><div class="form-group"><label class="form-label">Contact Person</label><input id="contactPerson" class="field"></div><div class="form-group"><label class="form-label">Contact Number</label><input id="contactNumber" class="field"></div><div class="form-group"><label class="form-label">Email ID</label><input type="email" id="emailId" class="field"></div><div class="form-group"><label class="form-label">Escalation Contact</label><input id="escalationContact" class="field"></div></div>
+  <div class="form-grid cols-4" style="margin-bottom:16px;"><div class="form-group"><label class="form-label">Contract Start Date</label><input type="date" id="contractStartDate" onchange="updateContractDates()" class="field"></div><div class="form-group"><label class="form-label">Contract Period</label><select id="contractPeriod" onchange="updateContractDates()" class="field"><option value="1" selected>1 Year</option><option value="2">2 Years</option><option value="3">3 Years</option><option value="4">4 Years</option><option value="5">5 Years</option></select></div><div class="form-group"><label class="form-label">Contract End Date</label><input type="date" id="contractEndDate" class="field" readonly></div><div class="form-group"><label class="form-label">Renewal Reminder Date</label><input type="date" id="renewalReminderDate" class="field" readonly></div></div>
+  <div class="form-grid cols-4" style="margin-bottom:16px;"><div class="form-group"><label class="form-label">Last Service Date</label><input type="date" id="lastServiceDate" onchange="updateNextServiceDueDate()" class="field"></div></div>
+  <div class="form-grid cols-4" style="margin-bottom:16px;"><div class="form-group"><label class="form-label">Contract Value (AED)</label><input type="number" step="0.01" id="contractValueAed" class="field"></div><div class="form-group"><label class="form-label">Approved Budget (AED)</label><input type="number" step="0.01" id="approvedBudgetAed" class="field"></div><div class="form-group"><label class="form-label">Payment Terms</label><input id="paymentTerms" class="field"></div><div class="form-group"><label class="form-label">Invoice Status</label><input id="invoiceStatus" class="field" placeholder="Under Accounts / Approval / etc."></div></div>
+  <div class="form-grid cols-4" style="margin-bottom:16px;"><div class="form-group"><label class="form-label">SLA / KPI Status</label><input id="slaKpiStatus" class="field"></div><div class="form-group"><label class="form-label">Next Service Due Date</label><input type="date" id="nextServiceDueDate" class="field" readonly></div><div class="form-group"><label class="form-label">Certification / License Validity</label><input id="certificationValidity" class="field"></div><div class="form-group"><label class="form-label">Risk Level</label><select id="riskLevel" class="field"><option value="">Select</option><option value="High">High</option><option value="Medium">Medium</option><option value="Low">Low</option></select></div></div>
+  <div class="form-grid cols-2"><div class="form-group"><label class="form-label">PO / Agreement Reference</label><input id="poAgreementReference" class="field"></div><div class="form-group"><label class="form-label">Issues / Non-Compliance Remarks</label><textarea id="issuesRemarks" rows="3" class="field"></textarea></div></div>
+  <div class="modal-footer"><button type="button" onclick="closeModal()" class="btn">Cancel</button><button id="saveRecordButton" type="submit" class="btn primary">Save Record</button></div>
+</form></div></div></div>
+<div id="toast" class="toast"><span id="toastText"></span></div>
+
+  <script>
+    const SUPABASE_URL = 'https://irfryahjlvgfmbjmpdje.supabase.co';
+    const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_DuMmB81SkD-1fnXZKXnvyA_N_JcKgE8';
+    const TABLE_NAME = 'ssp_amc_contracts';
+
+    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+      auth: {
+        storage: {
+          getItem: (key) => sessionStorage.getItem(key),
+          setItem: (key, value) => sessionStorage.setItem(key, value),
+          removeItem: (key) => sessionStorage.removeItem(key)
+        }
+      }
+    });
+
+    let records = [];
+    let currentPage = 'dashboard';
+    let darkMode = JSON.parse(localStorage.getItem('ssp_amc_tracker_dark_mode') || 'true');
+    let currentUser = null;
+
+    function applyTheme() {
+      document.body.classList.toggle('dark-mode', darkMode);
+      const app = document.getElementById('appShell');
+      if (app) app.setAttribute('data-theme', darkMode ? 'dark' : 'light');
+      const themeIcon = darkMode ? '☀️' : '🌙';
+      const themeText = darkMode ? 'Light' : 'Dark';
+      ['themeToggle','authThemeToggle'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = id === 'themeToggle' ? themeIcon : 'Toggle Theme';
+      });
+      const lightBtn = document.getElementById('themeLight');
+      const darkBtn = document.getElementById('themeDark');
+      if (lightBtn) lightBtn.classList.toggle('primary', !darkMode);
+      if (darkBtn) darkBtn.classList.toggle('primary', darkMode);
+      localStorage.setItem('ssp_amc_tracker_dark_mode', JSON.stringify(darkMode));
+    }
+
+    function setTheme(mode) {
+      darkMode = mode === 'dark';
+      applyTheme();
+      renderApp();
+    }
+
+    function toggleTheme() {
+      darkMode = !darkMode;
+      applyTheme();
+      renderApp();
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastText').textContent = message;
+      toast.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => toast.classList.remove('show'), 2400);
+    }
+
+    function showAuthScreen() {
+      const auth = document.getElementById('authScreen');
+      const app = document.getElementById('appShell');
+      if (auth) { auth.classList.remove('hidden'); auth.style.display = 'flex'; }
+      if (app) { app.classList.add('hidden'); app.style.display = 'none'; }
+      currentUser = null;
+    }
+
+    function showAppScreen(user) {
+      currentUser = user || currentUser || { email: '' };
+      const auth = document.getElementById('authScreen');
+      const app = document.getElementById('appShell');
+
+      // Force the screen switch with both class and inline display.
+      // This makes GitHub Pages/browser cache/storage behaviour less likely to leave the login page visible.
+      if (auth) { auth.classList.add('hidden'); auth.style.display = 'none'; }
+      if (app) { app.classList.remove('hidden'); app.style.display = 'grid'; }
+
+      ['userEmailDisplay','userEmailSidebar','settingsSignedInEmail'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = currentUser?.email || '';
+      });
+      const dateEl = document.getElementById('currentDate');
+      if (dateEl) dateEl.textContent = new Date().toLocaleDateString('en-GB', { dateStyle: 'medium' });
+      setConnectionStatus(true, 'Connected');
+      switchPage(currentPage || 'dashboard');
+    }
+
+    function switchPage(page) {
+      currentPage = page;
+      document.getElementById('dashboardPage')?.classList.toggle('hidden', page !== 'dashboard');
+      document.getElementById('listPage')?.classList.toggle('hidden', page !== 'list');
+      document.getElementById('settingsPage')?.classList.toggle('hidden', page !== 'settings');
+      document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.view === page));
+      const titles = {
+        dashboard: ['Dashboard', 'Contract overview, renewal watch, and tracker health'],
+        list: ['Contract List', 'Search, filter, edit, and export SSP / AMC records'],
+        settings: ['Settings & Sync', 'Supabase connection, backup, and theme controls']
+      };
+      const [title, sub] = titles[page] || titles.dashboard;
+      const titleEl = document.getElementById('topbarTitle');
+      const subEl = document.getElementById('topbarSub');
+      if (titleEl) titleEl.textContent = title;
+      if (subEl) subEl.textContent = sub;
+    }
+
+    function setConnectionStatus(isConnected, label) {
+      const dot = document.getElementById('syncDot');
+      const syncLabel = document.getElementById('syncLabel');
+      const badge = document.getElementById('connBadge');
+      const badgeText = document.getElementById('connBadgeText');
+      if (dot) dot.classList.toggle('connected', !!isConnected);
+      if (syncLabel) syncLabel.textContent = label || (isConnected ? 'Connected' : 'Not connected');
+      if (badge) badge.classList.toggle('live', !!isConnected);
+      if (badgeText) badgeText.textContent = label || (isConnected ? 'Online' : 'Offline');
+    }
+
+    function formatDate(value) {
+      if (!value) return 'NA';
+      const d = new Date(value);
+      if (isNaN(d.getTime())) return String(value);
+      return d.toLocaleDateString('en-GB');
+    }
+
+    function safeNumber(value) {
+      const n = Number(value || 0);
+      return Number.isFinite(n) ? n : 0;
+    }
+
+    function formatDateInputValue(value) {
+      if (!value) return '';
+      if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+      const d = new Date(value);
+      if (isNaN(d.getTime())) return '';
+      return d.toISOString().slice(0, 10);
+    }
+
+    function addFrequency(date, frequency) {
+      const d = new Date(date);
+      if (isNaN(d.getTime()) || !frequency) return null;
+
+      switch (frequency) {
+        case 'Weekly':
+          d.setDate(d.getDate() + 7);
+          break;
+        case 'Monthly':
+          d.setMonth(d.getMonth() + 1);
+          break;
+        case 'Quarterly':
+          d.setMonth(d.getMonth() + 3);
+          break;
+        case 'Semi Annual':
+        case 'Bi Annual':
+          d.setMonth(d.getMonth() + 6);
+          break;
+        case 'Annual':
+          d.setFullYear(d.getFullYear() + 1);
+          break;
+        case '2 Years':
+          d.setFullYear(d.getFullYear() + 2);
+          break;
+        case '3 Years':
+          d.setFullYear(d.getFullYear() + 3);
+          break;
+        default:
+          return null;
+      }
+
+      return d;
+    }
+
+    function toDateInputString(date) {
+      if (!(date instanceof Date) || isNaN(date.getTime())) return '';
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+
+    function inferContractPeriodYears(startValue, endValue) {
+      if (!startValue || !endValue) return 1;
+      const startDate = new Date(startValue);
+      const endDate = new Date(endValue);
+      if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) return 1;
+
+      let years = endDate.getFullYear() - startDate.getFullYear();
+      const sameMonthAndDay = endDate.getMonth() === startDate.getMonth() && endDate.getDate() === startDate.getDate();
+      if (!sameMonthAndDay && years < 1) years = 1;
+      return Math.min(Math.max(years || 1, 1), 5);
+    }
+
+    function updateContractDates() {
+      const start = document.getElementById('contractStartDate')?.value;
+      const periodEl = document.getElementById('contractPeriod');
+      const endEl = document.getElementById('contractEndDate');
+      const reminderEl = document.getElementById('renewalReminderDate');
+
+      if (!endEl || !reminderEl) return;
+
+      if (!start) {
+        endEl.value = '';
+        reminderEl.value = '';
+        return;
+      }
+
+      const contractYears = Math.max(1, Number(periodEl?.value || 1));
+      const endDate = new Date(start);
+      if (isNaN(endDate.getTime())) {
+        endEl.value = '';
+        reminderEl.value = '';
+        return;
+      }
+
+      endDate.setFullYear(endDate.getFullYear() + contractYears);
+      endEl.value = toDateInputString(endDate);
+
+      const reminderDate = new Date(endDate);
+      reminderDate.setDate(reminderDate.getDate() - 30);
+      reminderEl.value = toDateInputString(reminderDate);
+    }
+
+    function updateNextServiceDueDate() {
+      const lastService = document.getElementById('lastServiceDate')?.value;
+      const frequency = document.getElementById('frequency')?.value;
+      const nextServiceEl = document.getElementById('nextServiceDueDate');
+
+      if (!nextServiceEl) return;
+
+      if (!lastService || !frequency) {
+        nextServiceEl.value = '';
+        return;
+      }
+
+      const nextDate = addFrequency(lastService, frequency);
+      if (!nextDate) {
+        nextServiceEl.value = '';
+        return;
+      }
+
+      nextServiceEl.value = toDateInputString(nextDate);
+    }
+
+    function getNextSerialNo() {
+      const max = records.reduce((m, r) => Math.max(m, Number(r.serialNo) || 0), 0);
+      return max + 1;
+    }
+
+    function currencyFormat(value) {
+      const num = safeNumber(value);
+      return num ? num.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00';
+    }
+
+    function daysTo(dateValue) {
+      if (!dateValue) return null;
+      const d = new Date(dateValue);
+      if (isNaN(d.getTime())) return null;
+      const today = new Date();
+      today.setHours(0,0,0,0);
+      d.setHours(0,0,0,0);
+      return Math.ceil((d - today) / (1000 * 60 * 60 * 24));
+    }
+
+    function statusTone(status) {
+      const value = (status || '').toLowerCase();
+      if (value === 'valid') return 'badge-green';
+      if (value === 'in progress') return 'badge-amber';
+      if (value === 'not valid' || value === 'expired') return 'badge-red';
+      return 'badge-blue';
+    }
+
+    function riskTone(risk) {
+      const value = (risk || '').toLowerCase();
+      if (value === 'high') return 'badge-red';
+      if (value === 'medium') return 'badge-amber';
+      if (value === 'low') return 'badge-green';
+      return 'badge-gray';
+    }
+
+    function contractorTone(type) {
+      const value = (type || '').toLowerCase();
+      if (value === 'internal' || value === 'in-house') return 'badge-purple';
+      return 'badge-blue';
+    }
+
+    function renderStat(title, value, colorClass, sub='Live') {
+      return `
+        <div class="stat-card ${colorClass}">
+          <div class="stat-label">${title}</div>
+          <div class="stat-value">${value}</div>
+          <div class="stat-sub">${sub}</div>
+        </div>
+      `;
+    }
+
+    function renderDashboard(stats) {
+      document.getElementById('statsGrid').innerHTML = `
+        ${renderStat('Total Contracts', stats.total, 'stat-blue', 'All SSP / AMC records')}
+        ${renderStat('Valid', stats.valid, 'stat-green', 'Currently active')}
+        ${renderStat('In Progress', stats.progress, 'stat-amber', 'Under processing')}
+        ${renderStat('High Risk', stats.highRisk, 'stat-red', 'Need attention')}
+        ${renderStat('Contract Value', 'AED ' + currencyFormat(stats.value), 'stat-cyan', 'Total value')}
+      `;
+
+      document.getElementById('overviewCards').innerHTML = `
+        <div class="mini-card"><div class="mini-card-label">External Contracts</div><div class="mini-card-value">${stats.external}</div></div>
+        <div class="mini-card"><div class="mini-card-label">Internal / In-House</div><div class="mini-card-value">${stats.internal}</div></div>
+        <div class="mini-card"><div class="mini-card-label">Upcoming Renewals (30d)</div><div class="mini-card-value">${stats.upcoming}</div></div>
+        <div class="mini-card"><div class="mini-card-label">Under Accounts</div><div class="mini-card-value">${stats.accounts}</div></div>
+      `;
+
+      const upcoming = [...records]
+        .map(r => ({ ...r, renewalDiff: daysTo(r.renewalReminderDate || r.contractEndDate) }))
+        .filter(r => r.renewalDiff !== null)
+        .sort((a, b) => a.renewalDiff - b.renewalDiff)
+        .slice(0, 6);
+
+      document.getElementById('renewalList').innerHTML = upcoming.length ? upcoming.map(r => `
+        <div class="recent-item">
+          <div class="recent-main">
+            <div class="recent-title">${r.services || 'NA'}</div>
+            <div class="recent-sub">${r.projectSite || 'No site'} ${r.contractors ? '• ' + r.contractors : ''}</div>
+            <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">
+              <span class="badge ${riskTone(r.riskLevel)}">${r.riskLevel || 'No Risk'}</span>
+              <span class="badge badge-gray">Renewal ${formatDate(r.renewalReminderDate || r.contractEndDate)}</span>
+            </div>
+          </div>
+          <span class="badge ${statusTone(r.contractStatus)}">${r.contractStatus || 'NA'}</span>
+        </div>
+      `).join('') : `<div class="empty-state" style="padding:30px 10px;"><div class="icon">📅</div><p>No renewal dates available.</p></div>`;
+    }
+
+    function detailField(label, value, extra='') {
+      return `<div class="record-field ${extra}"><div class="record-label">${label}</div><div class="record-value ${value ? '' : 'muted'}">${value || 'NA'}</div></div>`;
+    }
+
+    function renderList(filtered, statusFilter) {
+      const grid = document.getElementById('itemsGrid');
+      if (!filtered.length) {
+        grid.innerHTML = `
+          <div class="card empty-state">
+            <div class="icon">🔎</div>
+            <div class="card-title" style="font-size:18px;">No records found</div>
+            <p>Try a different search or add a new contract entry.</p>
+          </div>
+        `;
+        updateQuickButtons(statusFilter);
+        return;
+      }
+
+      grid.innerHTML = filtered.map(r => `
+        <article class="record-card">
+          <div class="record-card-header">
+            <div>
+              <div class="record-card-title">
+                <span class="record-mr">${r.services || 'NA'}</span>
+                <span class="badge ${contractorTone(r.contractorType)}">${r.contractorType || 'NA'}</span>
+                <span class="badge ${statusTone(r.contractStatus)}">${r.contractStatus || 'NA'}</span>
+                <span class="badge ${riskTone(r.riskLevel)}">${r.riskLevel || 'No Risk'}</span>
+              </div>
+              <div class="record-card-sub">${r.projectSite || 'NA'} ${r.projectCode ? '• ' + r.projectCode : ''} ${r.contractors ? '• ' + r.contractors : ''}</div>
+            </div>
+            <div class="record-card-actions">
+              <button onclick="editRecord('${r.id}')" class="btn sm">Edit</button>
+              <button onclick="deleteRecord('${r.id}')" class="btn sm danger">Delete</button>
+            </div>
+          </div>
+          <div class="record-details-grid">
+            ${detailField('Serial No.', r.serialNo)}
+            ${detailField('Contractor', r.contractors)}
+            ${detailField('Contact Person', r.contactPerson)}
+            ${detailField('Contact No.', r.contactNumber)}
+            ${detailField('Email ID', r.emailId)}
+            ${detailField('Start Date', formatDate(r.contractStartDate))}
+            ${detailField('End Date', formatDate(r.contractEndDate))}
+            ${detailField('Contract Period', inferContractPeriodYears(r.contractStartDate, r.contractEndDate) + ' Year' + (inferContractPeriodYears(r.contractStartDate, r.contractEndDate) > 1 ? 's' : ''))}
+            ${detailField('Renewal Reminder', formatDate(r.renewalReminderDate))}
+            ${detailField('Frequency', r.frequency)}
+            ${detailField('Last Service', formatDate(r.lastServiceDate))}
+            ${detailField('Next Service Due', formatDate(r.nextServiceDueDate))}
+            ${detailField('SLA / KPI', r.slaKpiStatus)}
+            ${detailField('Contract Value', 'AED ' + currencyFormat(r.contractValueAed))}
+            ${detailField('Approved Budget', 'AED ' + currencyFormat(r.approvedBudgetAed))}
+            ${detailField('Payment Terms', r.paymentTerms)}
+            ${detailField('Invoice Status', r.invoiceStatus)}
+            ${detailField('License Validity', r.certificationValidity)}
+            ${detailField('PO / Agreement', r.poAgreementReference)}
+            ${detailField('Escalation', r.escalationContact)}
+          </div>
+          ${r.comment ? `<div class="record-material"><div class="record-label">Comment</div><div class="record-value">${r.comment}</div></div>` : ''}
+          ${r.issuesRemarks ? `<div class="record-material"><div class="record-label">Issues / Non-Compliance</div><div class="record-value">${r.issuesRemarks}</div></div>` : ''}
+        </article>
+      `).join('');
+
+      updateQuickButtons(statusFilter);
+    }
+
+    function renderApp() {
+      const search = document.getElementById('searchInput')?.value.toLowerCase() || '';
+      const statusFilter = document.getElementById('statusFilter')?.value || 'All';
+      const riskFilter = document.getElementById('riskFilter')?.value || 'All';
+      const typeFilter = document.getElementById('typeFilter')?.value || 'All';
+      const sortBy = document.getElementById('sortSelect')?.value || 'recent';
+
+      let filtered = [...records].filter(r => {
+        const text = [r.projectCode, r.projectSite, r.services, r.contractors, r.contactPerson, r.emailId, r.poAgreementReference, r.invoiceStatus].join(' ').toLowerCase();
+        const matchesSearch = !search || text.includes(search);
+        const matchesStatus = statusFilter === 'All' || r.contractStatus === statusFilter;
+        const matchesRisk = riskFilter === 'All' || r.riskLevel === riskFilter;
+        const matchesType = typeFilter === 'All' || r.contractorType === typeFilter;
+        return matchesSearch && matchesStatus && matchesRisk && matchesType;
+      });
+
+      filtered.sort((a, b) => {
+        if (sortBy === 'renewal') {
+          const aTime = new Date(a.renewalReminderDate || a.contractEndDate || '9999-12-31').getTime();
+          const bTime = new Date(b.renewalReminderDate || b.contractEndDate || '9999-12-31').getTime();
+          return aTime - bTime;
+        }
+        if (sortBy === 'valueHigh') return safeNumber(b.contractValueAed) - safeNumber(a.contractValueAed);
+        if (sortBy === 'valueLow') return safeNumber(a.contractValueAed) - safeNumber(b.contractValueAed);
+        if (sortBy === 'service') return (a.services || '').localeCompare(b.services || '');
+        return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+      });
+
+      const stats = {
+        total: records.length,
+        valid: records.filter(r => (r.contractStatus || '').toLowerCase() === 'valid').length,
+        progress: records.filter(r => (r.contractStatus || '').toLowerCase() === 'in progress').length,
+        highRisk: records.filter(r => (r.riskLevel || '').toLowerCase() === 'high').length,
+        value: records.reduce((sum, r) => sum + safeNumber(r.contractValueAed), 0),
+        external: records.filter(r => (r.contractorType || '').toLowerCase() === 'external').length,
+        internal: records.filter(r => ['internal', 'in-house'].includes((r.contractorType || '').toLowerCase())).length,
+        upcoming: records.filter(r => {
+          const diff = daysTo(r.renewalReminderDate || r.contractEndDate);
+          return diff !== null && diff >= 0 && diff <= 30;
+        }).length,
+        accounts: records.filter(r => (r.invoiceStatus || '').toLowerCase().includes('account')).length
+      };
+
+      renderDashboard(stats);
+      renderList(filtered, statusFilter);
+      applyTheme();
+      switchPage(currentPage);
+    }
+
+    function updateQuickButtons(statusFilter) {
+      ['quickAll','quickValid','quickProgress'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.remove('active');
+      });
+      if (statusFilter === 'All') document.getElementById('quickAll')?.classList.add('active');
+      if (statusFilter === 'Valid') document.getElementById('quickValid')?.classList.add('active');
+      if (statusFilter === 'In Progress') document.getElementById('quickProgress')?.classList.add('active');
+    }
+
+    function quickStatus(status) {
+      const statusEl = document.getElementById('statusFilter');
+      if (statusEl) statusEl.value = status;
+      currentPage = 'list';
+      renderApp();
+    }
+
+    function resetFilters() {
+      document.getElementById('searchInput').value = '';
+      document.getElementById('statusFilter').value = 'All';
+      document.getElementById('riskFilter').value = 'All';
+      document.getElementById('typeFilter').value = 'All';
+      document.getElementById('sortSelect').value = 'recent';
+      renderApp();
+    }
+
+    function openModal() {
+      document.getElementById('trackerForm').reset();
+      document.getElementById('editId').value = '';
+      document.getElementById('serialNo').value = getNextSerialNo();
+      const periodEl = document.getElementById('contractPeriod');
+      if (periodEl) periodEl.value = '1';
+      document.getElementById('modalLabel').textContent = 'New entry';
+      document.getElementById('modalTitle').textContent = 'Create contract record';
+      document.getElementById('saveRecordButton').disabled = false;
+      document.getElementById('saveRecordButton').textContent = 'Save Record';
+      updateContractDates();
+      updateNextServiceDueDate();
+      document.getElementById('modal').classList.add('open');
+      document.getElementById('modal').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('trackerForm').reset();
+      document.getElementById('editId').value = '';
+      document.getElementById('serialNo').value = '';
+      document.getElementById('saveRecordButton').disabled = false;
+      document.getElementById('saveRecordButton').textContent = 'Save Record';
+      document.getElementById('modal').classList.remove('open');
+      document.getElementById('modal').classList.add('hidden');
+    }
+
+    function editRecord(id) {
+      const r = records.find(x => x.id === id);
+      if (!r) return;
+      document.getElementById('editId').value = r.id;
+      document.getElementById('serialNo').value = r.serialNo || '';
+      document.getElementById('projectCode').value = r.projectCode || '';
+      document.getElementById('projectSite').value = r.projectSite || '';
+      document.getElementById('services').value = r.services || '';
+      document.getElementById('frequency').value = r.frequency || '';
+      document.getElementById('contractorType').value = r.contractorType || '';
+      document.getElementById('contractors').value = r.contractors || '';
+      document.getElementById('contractStatus').value = r.contractStatus || '';
+      document.getElementById('comment').value = r.comment || '';
+      document.getElementById('contactPerson').value = r.contactPerson || '';
+      document.getElementById('contactNumber').value = r.contactNumber || '';
+      document.getElementById('emailId').value = r.emailId || '';
+      document.getElementById('contractStartDate').value = formatDateInputValue(r.contractStartDate);
+      document.getElementById('contractEndDate').value = formatDateInputValue(r.contractEndDate);
+      const periodEl = document.getElementById('contractPeriod');
+      if (periodEl) periodEl.value = String(inferContractPeriodYears(r.contractStartDate, r.contractEndDate));
+      document.getElementById('contractValueAed').value = r.contractValueAed || '';
+      document.getElementById('approvedBudgetAed').value = r.approvedBudgetAed || '';
+      document.getElementById('paymentTerms').value = r.paymentTerms || '';
+      document.getElementById('slaKpiStatus').value = r.slaKpiStatus || '';
+      document.getElementById('lastServiceDate').value = formatDateInputValue(r.lastServiceDate);
+      document.getElementById('nextServiceDueDate').value = formatDateInputValue(r.nextServiceDueDate);
+      document.getElementById('certificationValidity').value = r.certificationValidity || '';
+      document.getElementById('issuesRemarks').value = r.issuesRemarks || '';
+      document.getElementById('riskLevel').value = r.riskLevel || '';
+      document.getElementById('escalationContact').value = r.escalationContact || '';
+      document.getElementById('poAgreementReference').value = r.poAgreementReference || '';
+      document.getElementById('invoiceStatus').value = r.invoiceStatus || '';
+      document.getElementById('renewalReminderDate').value = formatDateInputValue(r.renewalReminderDate);
+      document.getElementById('modalLabel').textContent = 'Edit entry';
+      document.getElementById('modalTitle').textContent = 'Update contract record';
+      document.getElementById('saveRecordButton').disabled = false;
+      document.getElementById('saveRecordButton').textContent = 'Save Record';
+      updateContractDates();
+      updateNextServiceDueDate();
+      document.getElementById('modal').classList.add('open');
+      document.getElementById('modal').classList.remove('hidden');
+    }
+
+    function mapRowToRecord(row) {
+      return {
+        id: String(row.id),
+        serialNo: row.serial_no,
+        projectCode: row.project_code,
+        projectSite: row.project_site,
+        services: row.services,
+        frequency: row.frequency,
+        contractorType: row.contractor_type,
+        contractors: row.contractors,
+        contractStatus: row.contract_status,
+        comment: row.comment,
+        contactPerson: row.contact_person,
+        contactNumber: row.contact_number,
+        emailId: row.email_id,
+        contractStartDate: row.contract_start_date,
+        contractEndDate: row.contract_end_date,
+        contractValueAed: row.contract_value_aed,
+        approvedBudgetAed: row.management_approved_budget_aed,
+        paymentTerms: row.payment_terms,
+        slaKpiStatus: row.sla_kpi_status,
+        lastServiceDate: row.last_service_date,
+        nextServiceDueDate: row.next_service_due_date,
+        certificationValidity: row.certification_license_validity,
+        issuesRemarks: row.issues_non_compliance_remarks,
+        riskLevel: row.risk_level,
+        escalationContact: row.escalation_contact,
+        poAgreementReference: row.po_agreement_reference,
+        invoiceStatus: row.invoice_status,
+        renewalReminderDate: row.renewal_reminder_date,
+        createdAt: row.created_at
+      };
+    }
+
+    async function loadRecordsFromSupabase() {
+      const { data, error } = await supabaseClient
+        .from(TABLE_NAME)
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        console.error(error);
+        showToast(error.message || 'Failed to load records');
+        return;
+      }
+
+      records = (data || []).map(mapRowToRecord);
+      renderApp();
+    }
+
+    async function deleteRecord(id) {
+      if (!confirm('Delete this record?')) return;
+
+      try {
+        const numericId = Number(id);
+
+        if (!numericId) {
+          showToast('Invalid record id');
+          return;
+        }
+
+        const { data: existingRow, error: fetchError } = await supabaseClient
+          .from(TABLE_NAME)
+          .select('id')
+          .eq('id', numericId)
+          .single();
+
+        if (fetchError || !existingRow) {
+          console.error('Fetch before delete error:', fetchError);
+          showToast('Record not found. Please refresh once.');
+          return;
+        }
+
+        const { data, error } = await supabaseClient
+          .from(TABLE_NAME)
+          .delete()
+          .eq('id', numericId)
+          .select();
+
+        if (error) {
+          console.error('Delete error:', error);
+          showToast(error.message || 'Delete failed');
+          return;
+        }
+
+        if (!data || data.length === 0) {
+          showToast('Delete not allowed or record not found');
+          return;
+        }
+
+        records = records.filter(r => String(r.id) !== String(id));
+        renderApp();
+        closeModal();
+        showToast('Record deleted');
+      } catch (err) {
+        console.error('Delete exception:', err);
+        showToast('Delete failed');
+      }
+    }
+
+    async function signupSupabase() {
+      const button = document.getElementById('createAccountButton');
+      const email = document.getElementById('loginEmail').value.trim();
+      const password = document.getElementById('loginPassword').value;
+      if (!email || !password) {
+        showToast('Enter email and password first');
+        return;
+      }
+      if (password.length < 6) {
+        showToast('Password must be at least 6 characters');
+        return;
+      }
+      try {
+        if (button) { button.disabled = true; button.textContent = 'Creating...'; }
+        const { error } = await supabaseClient.auth.signUp({ email, password });
+        if (error) throw error;
+        showToast('Account created. Check email if confirmation is enabled.');
+      } catch (err) {
+        console.error(err);
+        showToast(err.message || 'Account creation failed');
+      } finally {
+        if (button) { button.disabled = false; button.textContent = 'Create Account'; }
+      }
+    }
+
+    async function handleLogin(event) {
+      event.preventDefault();
+      const button = document.getElementById('loginButton');
+      const email = document.getElementById('loginEmail').value.trim();
+      const password = document.getElementById('loginPassword').value;
+
+      if (!email || !password) {
+        showToast('Enter email and password');
+        return;
+      }
+
+      button.disabled = true;
+      button.textContent = 'Signing In...';
+
+      try {
+        const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+
+        if (error) {
+          console.error(error);
+          showToast(error.message || 'Login failed');
+          return;
+        }
+
+        document.getElementById('loginForm').reset();
+        sessionStorage.setItem('ssp_amc_last_login_ok', '1');
+
+        // Do not wait for the auth listener. Login already succeeded, so open the app immediately.
+        showAppScreen(data?.user || data?.session?.user || { email });
+        showToast('Login successful');
+
+        try {
+          await loadRecordsFromSupabase();
+          setConnectionStatus(true, 'Connected');
+        } catch (loadErr) {
+          console.error('Record load after login failed:', loadErr);
+          setConnectionStatus(false, 'Load failed');
+          showToast(loadErr.message || 'Signed in, but records could not load');
+        }
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Sign In';
+      }
+    }
+
+    async function handleLogout() {
+      const { error } = await supabaseClient.auth.signOut();
+      if (error) {
+        console.error(error);
+        showToast(error.message || 'Failed to sign out');
+        return;
+      }
+      records = [];
+      sessionStorage.removeItem('ssp_amc_last_login_ok');
+      renderApp();
+      showAuthScreen();
+      showToast('Signed out');
+    }
+
+    document.getElementById('trackerForm').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const saveBtn = document.getElementById('saveRecordButton');
+
+      updateContractDates();
+      updateNextServiceDueDate();
+
+      const payload = {
+        serial_no: document.getElementById('serialNo').value ? Number(document.getElementById('serialNo').value) : null,
+        project_code: document.getElementById('projectCode').value.trim(),
+        project_site: document.getElementById('projectSite').value.trim(),
+        services: document.getElementById('services').value.trim(),
+        frequency: document.getElementById('frequency').value,
+        contractor_type: document.getElementById('contractorType').value,
+        contractors: document.getElementById('contractors').value.trim(),
+        contract_status: document.getElementById('contractStatus').value,
+        comment: document.getElementById('comment').value.trim(),
+        contact_person: document.getElementById('contactPerson').value.trim(),
+        contact_number: document.getElementById('contactNumber').value.trim(),
+        email_id: document.getElementById('emailId').value.trim(),
+        contract_start_date: document.getElementById('contractStartDate').value || null,
+        contract_end_date: document.getElementById('contractEndDate').value || null,
+        contract_value_aed: safeNumber(document.getElementById('contractValueAed').value),
+        management_approved_budget_aed: safeNumber(document.getElementById('approvedBudgetAed').value),
+        payment_terms: document.getElementById('paymentTerms').value.trim(),
+        sla_kpi_status: document.getElementById('slaKpiStatus').value.trim(),
+        last_service_date: document.getElementById('lastServiceDate').value || null,
+        next_service_due_date: document.getElementById('nextServiceDueDate').value || null,
+        certification_license_validity: document.getElementById('certificationValidity').value.trim(),
+        issues_non_compliance_remarks: document.getElementById('issuesRemarks').value.trim(),
+        risk_level: document.getElementById('riskLevel').value,
+        escalation_contact: document.getElementById('escalationContact').value.trim(),
+        po_agreement_reference: document.getElementById('poAgreementReference').value.trim(),
+        invoice_status: document.getElementById('invoiceStatus').value.trim(),
+        renewal_reminder_date: document.getElementById('renewalReminderDate').value || null
+      };
+
+      if (!payload.services) return showToast('Services is required');
+      if (!payload.frequency) return showToast('Frequency is required');
+      if (!payload.contract_start_date) return showToast('Contract Start Date is required');
+      if (!payload.contract_end_date) return showToast('Contract End Date could not be calculated');
+      if (!payload.last_service_date) return showToast('Last Service Date is required');
+      if (!payload.next_service_due_date) return showToast('Next Service Due Date could not be calculated');
+      if (!payload.serial_no) payload.serial_no = getNextSerialNo();
+
+      try {
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Saving...';
+        setConnectionStatus(true, 'Syncing...');
+
+        const id = document.getElementById('editId').value;
+        let savedRows = [];
+
+        if (id) {
+          const { data, error } = await supabaseClient
+            .from(TABLE_NAME)
+            .update(payload)
+            .eq('id', Number(id))
+            .select();
+
+          if (error) throw error;
+          if (!data || data.length === 0) throw new Error('Update did not return any row. Please check Supabase RLS / table permission.');
+          savedRows = data;
+          const updatedRecord = mapRowToRecord(savedRows[0]);
+          records = records.map(r => String(r.id) === String(updatedRecord.id) ? updatedRecord : r);
+          showToast('Record updated');
+        } else {
+          const { data, error } = await supabaseClient
+            .from(TABLE_NAME)
+            .insert([payload])
+            .select();
+
+          if (error) throw error;
+          if (!data || data.length === 0) throw new Error('Insert did not return any row. Please check Supabase RLS / table permission.');
+          savedRows = data;
+          records = [mapRowToRecord(savedRows[0]), ...records];
+          showToast('Record added');
+        }
+
+        closeModal();
+        renderApp();
+        setConnectionStatus(true, 'Connected');
+      } catch (err) {
+        console.error(err);
+        setConnectionStatus(false, 'Save failed');
+        showToast(err.message || 'Record save failed');
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Save Record';
+      }
+    });
+
+    function exportData() {
+      const blob = new Blob([JSON.stringify(records, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `SSP_AMC_Tracker_${new Date().toISOString().split('T')[0]}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('JSON exported');
+    }
+
+    function exportExcel() {
+      const rows = records.map(r => ({
+        'S. No.': r.serialNo || '',
+        'Project Code': r.projectCode || '',
+        'Project Site': r.projectSite || '',
+        'Services': r.services || '',
+        'Frequency': r.frequency || '',
+        'Contractor Type': r.contractorType || '',
+        'Contractors': r.contractors || '',
+        'Contract Status': r.contractStatus || '',
+        'Comment': r.comment || '',
+        'Contact Person': r.contactPerson || '',
+        'Contact Number': r.contactNumber || '',
+        'Email ID': r.emailId || '',
+        'Contract Start Date': formatDate(r.contractStartDate),
+        'Contract End Date': formatDate(r.contractEndDate),
+        'Contract Value (AED)': safeNumber(r.contractValueAed),
+        'Management Approved Budget (AED)': safeNumber(r.approvedBudgetAed),
+        'Payment Terms': r.paymentTerms || '',
+        'SLA / KPI Status': r.slaKpiStatus || '',
+        'Last Service Date': formatDate(r.lastServiceDate),
+        'Next Service Due Date': r.nextServiceDueDate || '',
+        'Certification / License Validity': r.certificationValidity || '',
+        'Issues / Non-Compliance Remarks': r.issuesRemarks || '',
+        'Risk Level': r.riskLevel || '',
+        'Escalation Contact': r.escalationContact || '',
+        'PO / Agreement Reference': r.poAgreementReference || '',
+        'Invoice Status': r.invoiceStatus || '',
+        'Renewal Reminder Date': formatDate(r.renewalReminderDate)
+      }));
+
+      const worksheet = XLSX.utils.json_to_sheet(rows);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, 'SSP_AMC_Tracker');
+      XLSX.writeFile(workbook, `SSP_AMC_Tracker_${new Date().toISOString().split('T')[0]}.xlsx`);
+      showToast('Excel downloaded');
+    }
+
+    async function handleImport(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      if (!confirm('This will replace all current online records with the JSON file data. Continue?')) {
+        event.target.value = '';
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (!Array.isArray(imported)) throw new Error('Invalid JSON');
+
+          const rows = imported.map(item => ({
+            serial_no: item.serialNo ? Number(item.serialNo) : null,
+            project_code: item.projectCode || '',
+            project_site: item.projectSite || '',
+            services: item.services || '',
+            frequency: item.frequency || '',
+            contractor_type: item.contractorType || '',
+            contractors: item.contractors || '',
+            contract_status: item.contractStatus || '',
+            comment: item.comment || '',
+            contact_person: item.contactPerson || '',
+            contact_number: item.contactNumber || '',
+            email_id: item.emailId || '',
+            contract_start_date: item.contractStartDate || null,
+            contract_end_date: item.contractEndDate || null,
+            contract_value_aed: safeNumber(item.contractValueAed),
+            management_approved_budget_aed: safeNumber(item.approvedBudgetAed),
+            payment_terms: item.paymentTerms || '',
+            sla_kpi_status: item.slaKpiStatus || '',
+            last_service_date: item.lastServiceDate || null,
+            next_service_due_date: item.nextServiceDueDate || '',
+            certification_license_validity: item.certificationValidity || '',
+            issues_non_compliance_remarks: item.issuesRemarks || '',
+            risk_level: item.riskLevel || '',
+            escalation_contact: item.escalationContact || '',
+            po_agreement_reference: item.poAgreementReference || '',
+            invoice_status: item.invoiceStatus || '',
+            renewal_reminder_date: item.renewalReminderDate || null
+          }));
+
+          const { error: deleteError } = await supabaseClient
+            .from(TABLE_NAME)
+            .delete()
+            .neq('id', 0);
+
+          if (deleteError) {
+            console.error(deleteError);
+            showToast(deleteError.message || 'Failed to clear old records');
+            return;
+          }
+
+          if (rows.length) {
+            const { error: insertError } = await supabaseClient
+              .from(TABLE_NAME)
+              .insert(rows);
+
+            if (insertError) {
+              console.error(insertError);
+              showToast(insertError.message || 'Import failed');
+              return;
+            }
+          }
+
+          showToast('JSON imported');
+          await loadRecordsFromSupabase();
+        } catch (err) {
+          console.error(err);
+          showToast(err.message || 'Invalid JSON file');
+        }
+      };
+
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    async function handleSessionChange(session, eventName = '') {
+      if (!session?.user) {
+        // Only hide the app on a real sign-out. This prevents a delayed INITIAL_SESSION/null
+        // event from putting the user back on the login page immediately after successful sign-in.
+        if (eventName === 'SIGNED_OUT' || !sessionStorage.getItem('ssp_amc_last_login_ok')) {
+          showAuthScreen();
+        }
+        return;
+      }
+      sessionStorage.setItem('ssp_amc_last_login_ok', '1');
+      showAppScreen(session.user);
+      try {
+        await loadRecordsFromSupabase();
+        setConnectionStatus(true, 'Connected');
+      } catch (err) {
+        console.error('Session record load failed:', err);
+        setConnectionStatus(false, 'Load failed');
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      applyTheme();
+      document.getElementById('themeToggle')?.addEventListener('click', toggleTheme);
+      document.getElementById('authThemeToggle')?.addEventListener('click', toggleTheme);
+      document.getElementById('loginForm')?.addEventListener('submit', handleLogin);
+      document.getElementById('logoutButton')?.addEventListener('click', handleLogout);
+      document.getElementById('createAccountButton')?.addEventListener('click', signupSupabase);
+      document.querySelectorAll('.nav-btn[data-view]').forEach(btn => btn.addEventListener('click', () => switchPage(btn.dataset.view)));
+
+      try {
+        const { data: { session } } = await supabaseClient.auth.getSession();
+        await handleSessionChange(session, 'INITIAL_SESSION');
+      } catch (err) {
+        console.error('Initial session check failed:', err);
+        showAuthScreen();
+      }
+
+      supabaseClient.auth.onAuthStateChange(async (event, session) => {
+        await handleSessionChange(session, event);
+      });
+    });
+  </script>
+
+</body>
+</html>
